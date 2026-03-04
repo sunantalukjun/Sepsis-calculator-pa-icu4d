@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sepsis Calculator (NEWS2, SOFA & APACHE II)</title>
+<style>
+  :root{
+    --bg:#ffffff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;
+    --chip:#f3f4f6;--accent:#111827;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+  }
+  header{
+    position:sticky;top:0;z-index:10;
+    background:#fff;
+    border-bottom:1px solid var(--line);
+    padding:12px 16px;
+  }
+  header h1{
+    margin:0;font-size:18px;
+  }
+  header p{
+    margin:2px 0 0;color:var(--muted);font-size:12px;
+  }
+  main{
+    max-width:960px;
+    margin:0 auto;
+    padding:16px;
+    padding-bottom:80px;
+  }
+  section{
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px;
+    margin-bottom:14px;
+    background:#fff;
+  }
+  section h2{
+    margin:0 0 8px;
+    font-size:16px;
+  }
+  .row{
+    display:grid;
+    grid-template-columns:repeat(12,1fr);
+    gap:8px;
+  }
+  .col-6{grid-column:span 6;}
+  .col-12{grid-column:span 12;}
+  @media(max-width:768px){
+    .col-6,.col-12{grid-column:span 12;}
+  }
+  label{
+    display:block;
+    font-size:13px;
+    color:#374151;
+    margin:4px 0;
+  }
+  select,input[type="number"]{
+    width:100%;
+    padding:8px 10px;
+    font-size:14px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:#fff;
+  }
+  small.hint{
+    font-size:11px;
+    color:var(--muted);
+  }
+  .totals{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-top:10px;
+  }
+  .totalbox{
+    min-width:210px;
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px dashed var(--line);
+    background:#f9fafb;
+  }
+  .totalbox .label{
+    font-size:12px;
+    color:var(--muted);
+  }
+  .totalbox b{
+    font-size:22px;
+    display:block;
+  }
+  .delta{
+    margin-top:4px;
+    font-size:12px;
+    color:#374151;
+  }
+  .badge{
+    display:inline-block;
+    padding:4px 10px;
+    border-radius:999px;
+    font-size:12px;
+    border:1px solid var(--line);
+    margin-left:6px;
+  }
+  .on{background:#dcfce7;border-color:#86efac;color:#166534;}
+  .off{background:#fee2e2;border-color:#fecaca;color:#991b1b;}
+  .final{
+    font-size:18px;
+    font-weight:600;
+    margin-top:8px;
+  }
+  .btn-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:10px;
+  }
+  button{
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:#fff;
+    padding:8px 12px;
+    font-size:14px;
+  }
+  button.primary{
+    background:var(--accent);
+    color:#fff;
+    border-color:var(--accent);
+  }
+
+  /* ตาราง SF ratio */
+  details.sf-hint{
+    margin-top:4px;
+  }
+  details.sf-hint > summary{
+    font-size:11px;
+    color:var(--muted);
+    cursor:pointer;
+    list-style:none;
+  }
+  details.sf-hint > summary::-webkit-details-marker{
+    display:none;
+  }
+  details.sf-hint > summary::before{
+    content:"ℹ️ ";
+  }
+  .sf-wrapper{
+    margin-top:4px;
+    overflow-x:auto;
+  }
+  table.sf-table{
+    border-collapse:collapse;
+    width:100%;
+    min-width:420px;
+    font-size:10.5px;
+  }
+  table.sf-table th,
+  table.sf-table td{
+    border:1px solid var(--line);
+    padding:3px 4px;
+    text-align:center;
+  }
+  table.sf-table th{
+    background:#f3f4f6;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sepsis Calculator (NEWS2, SOFA &amp; APACHE II)</h1>
+  <p>คำนวณคะแนน NEWS / SOFA / APACHE II และช่วยจัด Infection / Sepsis / Septic shock</p>
+</header>
+
+<main>
+
+  <!-- NEWS2 -->
+  <section>
+    <h2>1) NEWS2</h2>
+    <div class="row">
+      <div class="col-6">
+        <label>Respiratory rate (ครั้ง/นาที)</label>
+        <select id="news_rr" onchange="recalc()">
+		  <option value="3">&le;8 → 3</option>
+		  <option value="1">9–11 → 1</option>
+		  <option value="0">12–20 → 0</option>
+		  <option value="2">21–24 → 2</option>
+		  <option value="3">&ge;25 → 3</option>
+        </select>
+      </div>
+      <div class="col-6">
+        <label>Air / Oxygen</label>
+        <select id="news_air_ox" onchange="recalc()">
+          <option value="0">Room air → 0</option>
+          <option value="2">Supplemental O₂ → 2</option>
+        </select>
+      </div>
+
+      <div class="col-6">
+        <label>SpO₂ (Scale 1)</label>
+        <select id="news_spo2_s1" onchange="recalc()">
+          <option value="0">&ge;96% → 0</option>
+          <option value="1">94–95% → 1</option>
+          <option value="2">92–93% → 2</option>
+          <option value="3">&le;91% → 3</option>
+        </select>
+        <small class="hint">ใช้สำหรับผู้ป่วยทั่วไป</small>
+      </div>
+
+      <div class="col-6">
+        <label>SpO₂ (Scale 2 – hypercapnic RF)</label>
+        <select id="news_spo2_s2" onchange="recalc()">
+          <optgroup label="Room air">
+            <option value="0">88–92% → 0</option>
+            <option value="1">86–87% → 1</option>
+            <option value="2">84–85% → 2</option>
+            <option value="3">&le;83% → 3</option>
+          </optgroup>
+          <optgroup label="On O₂">
+            <option value="1">93–94% → 1</option>
+            <option value="2">95–96% → 2</option>
+            <option value="3">&ge;97% → 3</option>
+          </optgroup>
+        </select>
+        <small class="hint">ใช้กรณี chronic hypercapnic RF</small>
+      </div>
+
+      <div class="col-6">
+        <label>SBP (mmHg)</label>
+        <select id="news_sbp" onchange="recalc()">
+		  <option value="3">&le;90 → 3</option>
+		  <option value="2">91–100 → 2</option>
+		  <option value="1">101–110 → 1</option>
+		  <option value="0">111–219 → 0</option>
+		  <option value="3">&ge;220 → 3</option>
+        </select>
+      </div>
+
+      <div class="col-6">
+        <label>Pulse rate (bpm)</label>
+        <select id="news_pr" onchange="recalc()">
+		  <option value="3">&le;40 → 3</option>
+		  <option value="1">41–50 → 1</option>
+		  <option value="0">51–90 → 0</option>
+		  <option value="1">91–110 → 1</option>
+		  <option value="2">111–130 → 2</option>
+		  <option value="3">&ge;131 → 3</option>
+        </select>
+      </div>
+
+      <div class="col-6">
+        <label>AVPU / GCS</label>
+        <select id="news_avpu" onchange="recalc()">
+          <option value="0">Alert → 0</option>
+          <option value="3">V / P / U หรือ GCS ลดลง → 3</option>
+        </select>
+      </div>
+
+      <div class="col-6">
+        <label>Temperature (°C)</label>
+        <select id="news_temp" onchange="recalc()">
+          <option value="3">&le;35.0 → 3</option>
+		  <option value="1">35.1–36.0 → 1</option>
+		  <option value="0">36.1–38.0 → 0</option>
+		  <option value="1">38.1–39.0 → 1</option>
+		  <option value="2">&ge;39.1 → 2</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="totals">
+      <div class="totalbox">
+        <div class="label">NEWS รวม (ผลรวมทุกพารามิเตอร์)</div>
+        <b id="news_total">0</b>
+        <div class="delta">
+          Δ NEWS (คะแนนเปลี่ยนแปลง): 
+          <span id="news_delta_display">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:6px;">
+      <div class="col-6">
+        <label>Δ NEWS (เช่น เดิม 3 → ปัจจุบัน 6 = 3)</label>
+        <input type="number" id="news_delta" value="0" oninput="recalc()">
+      </div>
+    </div>
+  </section>
+
+  <!-- SOFA -->
+  <section>
+    <h2>2) SOFA</h2>
+    <div class="row">
+      <div class="col-6">
+        <label>Respiratory (PaO₂/FiO₂ หรือ SpO₂/FiO₂ SF ratio)</label>
+        <select id="sofa_resp" onchange="recalc()">
+          <option value="0">
+            0 คะแนน: PFratio &gt; 400 หรือ SFratio &gt;512 (ไม่ใช้เครื่อง/ไม่มี PEEP),
+            &gt;502 (PEEP &lt;8), &gt;515 (PEEP 8–12), &gt;425 (PEEP &gt;12)
+          </option>
+          <option value="1">
+            1 คะแนน: PFratio &lt; 400 หรือ SFratio &lt;512 (ไม่ใช้เครื่อง/ไม่มี PEEP),
+            &lt;502 (PEEP &lt;8), &lt;515 (PEEP 8–12), &lt;425 (PEEP &gt;12)
+          </option>
+          <option value="2">
+            2 คะแนน: PFratio &lt; 300 หรือ SFratio &lt;357 (ไม่ใช้เครื่อง/ไม่มี PEEP),
+            &lt;370 (PEEP &lt;8), &lt;387 (PEEP 8–12), &lt;332 (PEEP &gt;12)
+          </option>
+          <option value="3">
+            3 คะแนน: PFratio &lt; 200 หรือ SFratio &lt;214 (ไม่ใช้เครื่อง/ไม่มี PEEP),
+            &lt;240 (PEEP &lt;8), &lt;259 (PEEP 8–12), &lt;234 (PEEP &gt;12)
+          </option>
+          <option value="4">
+            4 คะแนน: PFratio &lt; 100 หรือ SFratio &lt;89 (ไม่ใช้เครื่อง/ไม่มี PEEP),
+            &lt;115 (PEEP &lt;8), &lt;130 (PEEP 8–12), &lt;129 (PEEP &gt;12)
+          </option>
+        </select>
+
+        <!-- ตารางเกณฑ์ SpO2/FiO2 -->
+        <details class="sf-hint">
+          <summary>ดูตาราง SpO₂/FiO₂ (SF ratio) แบบละเอียด</summary>
+          <div class="sf-wrapper">
+            <table class="sf-table">
+              <thead>
+                <tr>
+                  <th rowspan="2">SOFA<br>Resp score</th>
+                  <th rowspan="2">PaO₂/FiO₂<br>(PF ratio)</th>
+                  <th colspan="4">SpO₂/FiO₂ (SF ratio)</th>
+                </tr>
+                <tr>
+                  <th>ไม่มี PEEP / ไม่ใช้เครื่อง</th>
+                  <th>PEEP &lt; 8</th>
+                  <th>PEEP 8–12</th>
+                  <th>PEEP &gt; 12</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>0</td>
+                  <td>&gt; 400</td>
+                  <td>&gt; 512</td>
+                  <td>&gt; 502</td>
+                  <td>&gt; 515</td>
+                  <td>&gt; 425</td>
+                </tr>
+                <tr>
+                  <td>1</td>
+                  <td>&lt; 400</td>
+                  <td>&lt; 512</td>
+                  <td>&lt; 502</td>
+                  <td>&lt; 515</td>
+                  <td>&lt; 425</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td>&lt; 300</td>
+                  <td>&lt; 357</td>
+                  <td>&lt; 370</td>
+                  <td>&lt; 387</td>
+                  <td>&lt; 332</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td>&lt; 200</td>
+                  <td>&lt; 214</td>
+                  <td>&lt; 240</td>
+                  <td>&lt; 259</td>
+                  <td>&lt; 234</td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td>&lt; 100</td>
+                  <td>&lt; 89</td>
+                  <td>&lt; 115</td>
+                  <td>&lt; 130</td>
+                  <td>&lt; 129</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <small class="hint">
+            ใช้เกณฑ์ PaO₂/FiO₂ หรือ SpO₂/FiO₂ ก็ได้ เลือกคะแนนที่ตรงกับภาวะรุนแรงที่สุด
+          </small>
+        </details>
+      </div>
+
+      <div class="col-6">
+        <label>Coagulation (Platelets x10³/µL)</label>
+        <select id="sofa_coag" onchange="recalc()">
+          <option value="0">&ge;150 → 0</option>
+          <option value="1">100–149 → 1</option>
+          <option value="2">50–99 → 2</option>
+          <option value="3">20–49 → 3</option>
+          <option value="4">&lt;20 → 4</option>
+        </select>
+      </div>
+
+      <div class="col-6">
+        <label>Liver (Bilirubin mg/dL)</label>
+        <select id="sofa_liver" onchange="recalc()">
+          <option value="0">&lt;1.2 → 0</option>
+          <option value="1">1.2–1.9 → 1</option>
+          <option value="2">2.0–5.9 → 2</option>
+          <option value="3">6.0–11.9 → 3</option>
+          <option value="4">&ge;12.0 → 4</option>
+        </select>
+      </div>
+
+      <div class="col-6">
+        <label>Cardiovascular (MAP / Vasopressor)</label>
+        <select id="sofa_cardio" onchange="recalc()">
+          <option value="0">MAP &ge;70 → 0</option>
+          <option value="1">MAP &lt;70 หรือ Dopamine ≤5 / Dobutamine(any dose) → 1</option>
+          <option value="2">Dopamine 5.1–15 หรือ NE ≤0.1 หรือ Epinephrine ≤0.1 → 2</option>
+          <option value="3">Dopamine &gt;15 หรือ NE &gt;0.1 หรือ Epinephrine &gt;0.1 → 3</option>
+          <option value="4">ใช้ high dose vasopressor + shock ดื้อยา → 4</option>
+        </select>
+      </div>
+	  <!-- Vasopressor Formula (แบบรูปที่ 2) -->
+<div class="col-12">
+  <details class="sf-hint">
+    <summary>ดูสูตรคำนวณ mcg/kg/min</summary>
+    <div style="margin-top:20px; text-align:center;">
+
+      <div style="font-size:16px; font-weight:600; margin-bottom:30px;">
+        สูตรที่ใช้:
+      </div>
+
+      <div style="display:flex; justify-content:center; align-items:center;">
+
+        <div style="font-size:16px; margin-right:15px;">
+          mcg/kg/min =
+        </div>
+
+        <div style="display:inline-block; text-align:center;">
+
+          <div style="
+            font-size:16px;
+            padding:10px 20px;
+            border-bottom:4px solid #000;
+            white-space:nowrap;">
+            { (conc (mg) ÷ sol (ml) × 1000 mcg × rate (ml/hr)) }
+          </div>
+
+          <div style="font-size:16px; margin-top:12px;">
+            Body weight (kg) × 60 min
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </details>
+</div>
+	  
+      <div class="col-6">
+        <label>CNS (GCS)</label>
+        <select id="sofa_cns" onchange="recalc()">
+          <option value="0">15 → 0</option>
+          <option value="1">13–14 → 1</option>
+          <option value="2">10–12 → 2</option>
+          <option value="3">6–9 → 3</option>
+          <option value="4">&lt;6 → 4</option>
+        </select>
+      </div>
+
+	  
+	  
+      <div class="col-6">
+        <label>Renal (Creatinine / UOP)</label>
+        <select id="sofa_renal" onchange="recalc()">
+          <option value="0">Cr &lt;1.2 → 0</option>
+          <option value="1">1.2–1.9 → 1</option>
+          <option value="2">2.0–3.4 → 2</option>
+          <option value="3">3.5–4.9 หรือ UOP &lt;500 mL/day → 3</option>
+          <option value="4">&ge;5.0 หรือ UOP &lt;200 mL/day → 4</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="totals">
+      <div class="totalbox">
+        <div class="label">SOFA รวม (ผลรวมทุกระบบ)</div>
+        <b id="sofa_total">0</b>
+        <div class="delta">
+          Δ SOFA (คะแนนเปลี่ยนแปลง): 
+          <span id="sofa_delta_display">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:6px;">
+      <div class="col-6">
+        <label>Δ SOFA (เช่น เดิม 1 → ปัจจุบัน 4 = 3)</label>
+        <input type="number" id="sofa_delta" value="0" oninput="recalc()">
+      </div>
+    </div>
+  </section>
+
+  <!-- APACHE II: ใส่เฉพาะคะแนนรวม -->
+  <section>
+    <h2>3) APACHE II (ใส่คะแนนรวม)</h2>
+    <p class="hint">
+      ใส่เฉพาะ “คะแนนรวม APACHE II” ที่คำนวณได้แล้ว (จากเครื่องคิดเลข/ระบบอื่น)  
+      ระบบจะคำนวณ % เสี่ยงตายตามสูตร logit: -3.517 + 0.146×score + 0.113
+    </p>
+
+    <div class="row">
+      <div class="col-6">
+        <label>APACHE II score</label>
+        <input type="number" id="apache_score" min="0" max="71" value="0" oninput="recalc()">
+        <small class="hint">
+          คะแนน APACHE II ปกติอยู่ช่วง 0–71 (ส่วนใหญ่ผู้ป่วย sepsis จะอยู่ราว 10–35)
+        </small>
+      </div>
+
+      <div class="col-6">
+        <label>% เสี่ยงตายใน รพ. (ตามสูตร APACHE II สำหรับ sepsis)</label>
+        <div class="totalbox">
+          <div class="label">Predicted death rate</div>
+          <b id="apache_percent">–</b>
+          <div class="delta" style="font-size:11px;">
+            Logit = -3.517 + (APACHE II × 0.146) + 0.113  
+            p = e^Logit / (1 + e^Logit)
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ภาวะรุนแรง -->
+  <section>
+    <h2>4) ข้อมูลประกอบ Sepsis</h2>
+    <div class="row">
+      <div class="col-6">
+        <label>On vasopressor?</label>
+        <select id="on_vaso" onchange="recalc()">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+      <div class="col-6">
+        <label>Lactate (mmol/L)</label>
+        <input type="number" id="lactate" step="0.1" value="0" oninput="recalc()">
+      </div>
+    </div>
+  </section>
+
+  <!-- Classification -->
+  <section>
+    <h2>5) Infection / Sepsis / Septic shock</h2>
+
+    <p style="font-size:13px;margin-bottom:8px;">ใช้เกณฑ์ตามนี้:</p>
+
+    <ul style="font-size:13px;padding-left:18px;margin-top:0;">
+      <li><b>Infection:</b> SOFA 0–1 และ NEWS ≤4</li>
+      <li><b>Sepsis:</b> SOFA ≥2 หรือ ΔSOFA ≥2 หรือ NEWS ≥5 หรือ ΔNEWS ≥2</li>
+      <li><b>Septic shock:</b> (SOFA ≥2 หรือ ΔSOFA ≥2 หรือ NEWS ≥7) และ on vasopressor และ Lactate &gt; 2</li>
+    </ul>
+
+    <p>
+      Infection 
+      <span id="badge_infection" class="badge off">ไม่เข้าเกณฑ์</span>
+    </p>
+    <p>
+      Sepsis 
+      <span id="badge_sepsis" class="badge off">ไม่เข้าเกณฑ์</span>
+    </p>
+    <p>
+      Septic shock 
+      <span id="badge_shock" class="badge off">ไม่เข้าเกณฑ์</span>
+    </p>
+
+    <div class="final">
+      สรุป: <span id="final_class">-</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" onclick="recalc()">คำนวณใหม่</button>
+      <button type="button" onclick="clearAll()">ล้าง Δ / Vasopressor / Lactate / APACHE</button>
+    </div>
+  </section>
+
+</main>
+
+<script>
+function toInt(v){ var n=parseInt(v,10); return isNaN(n)?0:n; }
+function toFloat(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
+
+function computeNEWS(){
+  var rr   = toInt(document.getElementById('news_rr').value);
+  var s1   = toInt(document.getElementById('news_spo2_s1').value);
+  var s2   = toInt(document.getElementById('news_spo2_s2').value);
+  var air  = toInt(document.getElementById('news_air_ox').value);
+  var sbp  = toInt(document.getElementById('news_sbp').value);
+  var pr   = toInt(document.getElementById('news_pr').value);
+  var avpu = toInt(document.getElementById('news_avpu').value);
+  var temp = toInt(document.getElementById('news_temp').value);
+
+  var spo2 = (s1 > s2 ? s1 : s2); // ใช้คะแนนมากสุดระหว่าง scale 1/2
+  var total = rr + spo2 + air + sbp + pr + avpu + temp;
+
+  document.getElementById('news_total').textContent = total;
+  var d = toInt(document.getElementById('news_delta').value);
+  document.getElementById('news_delta_display').textContent = d;
+  return { total: total, delta: d };
+}
+
+function computeSOFA(){
+  var ids = ['sofa_resp','sofa_coag','sofa_liver','sofa_cardio','sofa_cns','sofa_renal'];
+  var sum = 0;
+  ids.forEach(function(id){
+    sum += toInt(document.getElementById(id).value);
+  });
+  document.getElementById('sofa_total').textContent = sum;
+  var d = toInt(document.getElementById('sofa_delta').value);
+  document.getElementById('sofa_delta_display').textContent = d;
+  return { total: sum, delta: d };
+}
+
+/* APACHE II – logistic formula with diagnostic weight y = 0.113 */
+function apacheMortalityFromScore(score){
+  if(score === null || score === '' || isNaN(score)) return '–';
+
+  var s = Number(score);
+  var y = 0.113;              // diagnostic category weight สำหรับ sepsis
+  var logit = -3.517 + (s * 0.146) + y;
+  var expL = Math.exp(logit);
+  var prob = expL / (1 + expL);   // predicted death rate (0–1)
+
+  var percent = prob * 100;
+  return percent.toFixed(1) + ' %';   // แสดงทศนิยม 1 ตำแหน่ง เช่น 37.5 %
+}
+
+function computeAPACHEFromScore(){
+  var el = document.getElementById('apache_score');
+  if(!el) return null;
+
+  var s = toInt(el.value);
+  var mortText = apacheMortalityFromScore(s);
+
+  var out = document.getElementById('apache_percent');
+  if(out) out.textContent = mortText;
+
+  return { score: s, mortalityText: mortText };
+}
+
+function setBadge(id, on){
+  var el = document.getElementById(id);
+  if(on){
+    el.classList.remove('off');
+    el.classList.add('on');
+    el.textContent = 'เข้าเกณฑ์';
+  }else{
+    el.classList.remove('on');
+    el.classList.add('off');
+    el.textContent = 'ไม่เข้าเกณฑ์';
+  }
+}
+
+function recalc(){
+  var news    = computeNEWS();
+  var sofa    = computeSOFA();
+  var apache  = computeAPACHEFromScore();
+
+  var vaso = document.getElementById('on_vaso').value === 'Yes';
+  var lac  = toFloat(document.getElementById('lactate').value);
+
+  var infection = (sofa.total <= 1) && (news.total <= 4);
+  var sepsis    = (sofa.total >= 2 || sofa.delta >= 2 ||
+                   news.total >= 5 || news.delta >= 2);
+  // Septic shock: SOFA ≥2 หรือ ΔSOFA ≥2 หรือ NEWS ≥7 + vasopressor + lactate > 2
+  var shock     = ((sofa.total >= 2) || (sofa.delta >= 2) || (news.total >= 7)) && vaso && (lac > 2);
+
+  setBadge('badge_infection', infection);
+  setBadge('badge_sepsis', sepsis);
+  setBadge('badge_shock', shock);
+
+  var final = '-';
+  if(shock) final = 'Septic shock';
+  else if(sepsis) final = 'Sepsis';
+  else if(infection) final = 'Infection';
+  document.getElementById('final_class').textContent = final;
+}
+
+function clearAll(){
+  document.getElementById('news_delta').value = 0;
+  document.getElementById('sofa_delta').value = 0;
+  document.getElementById('on_vaso').value = 'No';
+  document.getElementById('lactate').value = 0;
+  document.getElementById('apache_score').value = 0;
+  recalc();
+}
+
+document.addEventListener('DOMContentLoaded', recalc);
+</script>
+
+</body>
+</html>
